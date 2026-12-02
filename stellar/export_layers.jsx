@@ -18,6 +18,7 @@ function exportLayersIndividually() {
   var formatDropdown = g1.add('dropdownlist', undefined);
   formatDropdown.add('item', 'PDF');
   formatDropdown.add('item', 'JPG');
+  formatDropdown.add('item', 'PNG');
   formatDropdown.selection = 0;
 
   var dimensionsCheckbox = win.add(
@@ -96,7 +97,7 @@ function exportLayersIndividually() {
     status.preferredSize = [400, -1];
     var pb = progressDlg.add('progressbar', undefined, 0, 100);
     pb.preferredSize = [400, -1];
-    pb.maxvalue = doc.layers.length;
+    pb.maxvalue = doc.pages.length * doc.layers.length;
     progressDlg.show();
 
     var exportFormat = formatDropdown.selection.text.toUpperCase();
@@ -116,61 +117,96 @@ function exportLayersIndividually() {
     // Create export folder if needed
     if (!folderPath.exists) folderPath.create();
 
-    //Format text to append
-    var appendText = '';
-    if (dimensionsCheckbox.value) {
-      var bounds = doc.pages[0].bounds;
-      var pageWidth = bounds[3] - bounds[1];
-      var pageHeight = bounds[2] - bounds[0];
-      appendText = '_' + pageWidth + 'x' + pageHeight;
-    }
+    var originalPdfPageRange = app.pdfExportPreferences.pageRange;
+    var originalJpgPageString = app.jpegExportPreferences.pageString;
+    var originalJpgExportRange = app.jpegExportPreferences.jpegExportRange;
+    var originalPngPageString = app.pngExportPreferences.pageString;
+    var originalPngExportRange = app.pngExportPreferences.pngExportRange;
+    var originalJpgExportingSpread = app.jpegExportPreferences.exportingSpread;
+    var originalPngExportingSpread = app.pngExportPreferences.exportingSpread;
 
-    // Process each layer
-    for (var i = 0; i < doc.layers.length; i++) {
-      ++pb.value;
-      var layer = doc.layers[i];
-      status.text = 'Exporting ' + layer.name + '...';
+    try {
+      // Process each page and layer
+      for (var pageIndex = 0; pageIndex < doc.pages.length; pageIndex++) {
+        var page = doc.pages[pageIndex];
+        var appendText = '';
+        if (dimensionsCheckbox.value) {
+          var bounds = page.bounds;
+          var pageWidth = bounds[3] - bounds[1];
+          var pageHeight = bounds[2] - bounds[0];
+          appendText = '_' + pageWidth + 'x' + pageHeight;
+        }
 
-      // Skip locked layers if not allowed to change
-      if (layer.locked && !changeLockedVisibility) continue;
+        for (var i = 0; i < doc.layers.length; i++) {
+          ++pb.value;
+          var layer = doc.layers[i];
+          status.text =
+            'Exporting ' + layer.name + ' on page ' + page.name + '...';
 
-      // Set layer visibility
-      for (var j = 0; j < doc.layers.length; j++) {
-        var currentLayer = doc.layers[j];
-        if (j === i) {
-          currentLayer.visible = true;
-        } else {
-          if (!currentLayer.locked || changeLockedVisibility) {
-            currentLayer.visible = false;
+          // Skip locked layers if not allowed to change
+          if (layer.locked && !changeLockedVisibility) continue;
+
+          // Set layer visibility
+          for (var j = 0; j < doc.layers.length; j++) {
+            var currentLayer = doc.layers[j];
+            if (j === i) {
+              currentLayer.visible = true;
+            } else {
+              if (!currentLayer.locked || changeLockedVisibility) {
+                currentLayer.visible = false;
+              }
+            }
+          }
+
+          // Export file
+          var fileName =
+            layer.name.replace(/[^a-z0-9-]/gi, '_') +
+            '_' +
+            (pageIndex + 1) +
+            appendText +
+            '.' +
+            exportFormat.toLowerCase();
+
+          var saveFile = new File(folderPath.fsName + '/' + fileName);
+
+          if (exportFormat == 'PDF') {
+            app.pdfExportPreferences.pageRange = page.name;
+            doc.exportFile(
+              ExportFormat.PDF_TYPE,
+              saveFile,
+              false,
+              myPDFExportPreset,
+            );
+          } else if (exportFormat == 'JPG') {
+            app.jpegExportPreferences.jpegExportRange =
+              ExportRangeOrAllPages.EXPORT_RANGE;
+            app.jpegExportPreferences.pageString = page.name;
+            app.jpegExportPreferences.exportingSpread = false;
+            doc.exportFile(ExportFormat.JPG, saveFile);
+          } else if (exportFormat == 'PNG') {
+            app.pngExportPreferences.pngExportRange =
+              ExportRangeOrAllPages.EXPORT_RANGE;
+            app.pngExportPreferences.pageString = page.name;
+            app.pngExportPreferences.exportingSpread = false;
+            doc.exportFile(ExportFormat.PNG_FORMAT, saveFile);
           }
         }
       }
+    } finally {
+      app.pdfExportPreferences.pageRange = originalPdfPageRange;
+      app.jpegExportPreferences.pageString = originalJpgPageString;
+      app.jpegExportPreferences.jpegExportRange = originalJpgExportRange;
+      app.pngExportPreferences.pageString = originalPngPageString;
+      app.pngExportPreferences.pngExportRange = originalPngExportRange;
+      app.jpegExportPreferences.exportingSpread = originalJpgExportingSpread;
+      app.pngExportPreferences.exportingSpread = originalPngExportingSpread;
 
-      // Export file
-      var fileName =
-        layer.name.replace(/[^a-z0-9-]/gi, '_') +
-        appendText +
-        '.' +
-        (exportFormat === 'PDF' ? 'pdf' : 'jpg');
-
-      var saveFile = new File(folderPath.fsName + '/' + fileName);
-
-      if (exportFormat === 'PDF') {
-        doc.exportFile(
-          ExportFormat.PDF_TYPE,
-          saveFile,
-          false,
-          myPDFExportPreset,
-        );
-      } else {
-        doc.exportFile(ExportFormat.JPG, saveFile);
+      // Restore original layer states
+      for (var i = 0; i < doc.layers.length; i++) {
+        doc.layers[i].visible = originalVisibility[i];
+        doc.layers[i].locked = originalLocked[i];
       }
-    }
-
-    // Restore original states
-    for (var i = 0; i < doc.layers.length; i++) {
-      doc.layers[i].visible = originalVisibility[i];
-      doc.layers[i].locked = originalLocked[i];
+      progressDlg.close();
     }
 
     alert('Exported layers to:\n' + folderPath.fsName);
