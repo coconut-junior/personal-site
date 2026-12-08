@@ -437,7 +437,7 @@ function getFile() {
 
 // Build pages
 function myBuildPages(myPath, myResult, myMonth, myDay, myYear) {
-  var templatePath = '/';
+  var templatePath;
 
   if (flyerSpecs == '2-Page Broad (9x21)') {
     templatePath = '/2pg_broad_9x21/';
@@ -447,8 +447,6 @@ function myBuildPages(myPath, myResult, myMonth, myDay, myYear) {
     templatePath = '/4pg_broad_9x21/';
   } else if (flyerSpecs == '4-Page Broad (8.375x21)') {
     templatePath = '/4pg_broad_quad_8.375x21/';
-  } else if (flyerSpecs == '8-Page Tab') {
-    templatePath = '/tab/';
   }
 
   // Open the master template and copy the page elements to the clipboard
@@ -1427,7 +1425,6 @@ function myInput() {
       '2-Page Broad (11x21)',
       '4-Page Broad (9x21)',
       '4-Page Broad (8.375x21)',
-      '8-Page Tab',
     ],
   });
   flyerType.selection = 0;
