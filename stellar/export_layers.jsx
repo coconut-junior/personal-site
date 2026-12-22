@@ -27,6 +27,12 @@ function exportLayersIndividually() {
     'Include dimensions in filename',
   );
 
+  var includePageCheckbox = win.add(
+    'checkbox',
+    undefined,
+    'Include page number in filename',
+  );
+
   // Locked layers option
   var lockedCheckbox = win.add(
     'checkbox',
@@ -41,6 +47,9 @@ function exportLayersIndividually() {
   }
   if (gSettings.includeDimensions) {
     dimensionsCheckbox.value = gSettings.includeDimensions;
+  }
+  if (gSettings.includePageNumber) {
+    includePageCheckbox.value = gSettings.includePageNumber;
   }
   if (gSettings.lockedLayers) {
     lockedCheckbox.value = gSettings.lockedLayers;
@@ -86,6 +95,7 @@ function exportLayersIndividually() {
     //write config
     gSettings.lockedLayers = lockedCheckbox.value;
     gSettings.includeDimensions = dimensionsCheckbox.value;
+    gSettings.includePageNumber = includePageCheckbox.value;
     currentSettingsFile.open('w');
     currentSettingsFile.write(gSettings.toSource());
     currentSettingsFile.close();
@@ -159,13 +169,12 @@ function exportLayersIndividually() {
           }
 
           // Export file
-          var fileName =
-            layer.name.replace(/[^a-z0-9-]/gi, '_') +
-            '_' +
-            (pageIndex + 1) +
-            appendText +
-            '.' +
-            exportFormat.toLowerCase();
+          var fileName = layer.name.replace(/[^a-z0-9-]/gi, '_');
+          if (includePageCheckbox.value) {
+            fileName = fileName + '_' + (pageIndex + 1);
+          }
+
+          fileName = fileName + appendText + '.' + exportFormat.toLowerCase();
 
           var saveFile = new File(folderPath.fsName + '/' + fileName);
 

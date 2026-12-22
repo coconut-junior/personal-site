@@ -221,7 +221,7 @@
       "filename": "export_layers.jsx",
       "url": "https://jbx.design/stellar/export_layers.jsx",
       "hidden": false,
-      "version": 1.4,
+      "version": 1.5,
       "description": "Exports each layer as PDF or JPG."
     }
   ]
